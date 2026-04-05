@@ -6,53 +6,38 @@ var toolDefinitions = map[string]plugins.ToolDefinition{
 	"web_search": {
 		Name:        "web_search",
 		Description: "Search the web using SearXNG and return a list of results with titles, URLs, and content snippets",
-		Tags:        []string{"web", "search"},
+		Tags:        []string{"searxng", "web", "search"},
 		Annotations: plugins.ToolAnnotations{
 			ReadOnly:   true,
-			Idempotent: true,
+			Idempotent: false,
 			CostHint:   plugins.ToolCostCheap,
 		},
-		Parameters: map[string]any{
-			"type": "object",
-			"properties": map[string]any{
-				"query": map[string]any{
-					"type":        "string",
-					"description": "The search query",
-				},
-				"num_results": map[string]any{
-					"type":        "integer",
-					"description": "Maximum number of results to return (defaults to plugin max_results setting)",
-				},
-				"categories": map[string]any{
-					"type":        "string",
-					"description": "Comma-separated list of search categories (e.g. 'general,news,images')",
-				},
-				"language": map[string]any{
-					"type":        "string",
-					"description": "Language code for results (e.g. 'en', 'de'). Defaults to 'en'.",
-				},
+		Parameters: plugins.ToolParameters{
+			Type: "object",
+			Properties: map[string]plugins.ToolProperty{
+				"query":       {Type: "string", Description: "The search query"},
+				"num_results": {Type: "integer", Description: "Maximum number of results to return (defaults to plugin max_results setting)"},
+				"categories":  {Type: "string", Description: "Comma-separated list of search categories (e.g. 'general,news,images')"},
+				"language":    {Type: "string", Description: "Language code for results (e.g. 'en', 'de'). Defaults to 'en'."},
 			},
-			"required": []any{"query"},
+			Required: []string{"query"},
 		},
 	},
 	"web_fetch": {
 		Name:        "web_fetch",
 		Description: "Fetch the content of a web page and return its text",
-		Tags:        []string{"web", "fetch"},
+		Tags:        []string{"searxng", "web", "fetch"},
 		Annotations: plugins.ToolAnnotations{
 			ReadOnly:   true,
-			Idempotent: true,
+			Idempotent: false,
 			CostHint:   plugins.ToolCostCheap,
 		},
-		Parameters: map[string]any{
-			"type": "object",
-			"properties": map[string]any{
-				"url": map[string]any{
-					"type":        "string",
-					"description": "The URL to fetch",
-				},
+		Parameters: plugins.ToolParameters{
+			Type: "object",
+			Properties: map[string]plugins.ToolProperty{
+				"url": {Type: "string", Description: "The URL to fetch"},
 			},
-			"required": []any{"url"},
+			Required: []string{"url"},
 		},
 	},
 }

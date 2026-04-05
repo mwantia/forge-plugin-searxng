@@ -7,7 +7,6 @@ import (
 	"io"
 	"net/http"
 	"net/url"
-	"slices"
 	"strconv"
 	"strings"
 
@@ -21,81 +20,40 @@ func (d *SearXNGDriver) GetLifecycle() plugins.Lifecycle {
 }
 
 func (d *SearXNGDriver) ListTools(_ context.Context, filter plugins.ListToolsFilter) (*plugins.ListToolsResponse, error) {
-	if d.config == nil {
-		return nil, fmt.Errorf("plugin not configured")
-	}
-
-	tools := make([]plugins.ToolDefinition, 0, len(d.config.Tools))
-	for _, name := range d.config.Tools {
-		def, ok := toolDefinitions[name]
-		if !ok {
-			d.log.Warn("Unknown tool in config, skipping", "tool", name)
-			continue
-		}
+	tools := make([]plugins.ToolDefinition, 0, len(toolDefinitions))
+	for _, def := range toolDefinitions {
 		if matchesFilter(def, filter) {
 			tools = append(tools, def)
 		}
 	}
 
-	return &plugins.ListToolsResponse{Tools: tools}, nil
+	return &plugins.ListToolsResponse{
+		Tools: tools,
+	}, nil
 }
 
 func (d *SearXNGDriver) GetTool(_ context.Context, name string) (*plugins.ToolDefinition, error) {
-	if d.config == nil {
-		return nil, fmt.Errorf("plugin not configured")
-	}
-
 	def, ok := toolDefinitions[name]
 	if !ok {
 		return nil, fmt.Errorf("tool %q not found", name)
 	}
 
-	if slices.Contains(d.config.Tools, name) {
-		return &def, nil
-	}
-	return nil, fmt.Errorf("tool %q is not enabled", name)
+	return &def, nil
 }
 
 func (d *SearXNGDriver) Validate(_ context.Context, req plugins.ExecuteRequest) (*plugins.ValidateResponse, error) {
-	if d.config == nil {
-		return nil, fmt.Errorf("plugin not configured")
-	}
-
-	var errs []string
-	switch req.Tool {
-	case "web_search":
-		if v, ok := req.Arguments["query"]; !ok || v == "" {
-			errs = append(errs, `"query" is required`)
-		}
-	case "web_fetch":
-		if v, ok := req.Arguments["url"]; !ok || v == "" {
-			errs = append(errs, `"url" is required`)
-		}
-	default:
-		errs = append(errs, fmt.Sprintf("unknown tool %q", req.Tool))
-	}
-	return &plugins.ValidateResponse{Valid: len(errs) == 0, Errors: errs}, nil
-}
-
-func (d *SearXNGDriver) Execute(ctx context.Context, req plugins.ExecuteRequest) (*plugins.ExecuteResponse, error) {
-	if d.config == nil {
-		return nil, fmt.Errorf("plugin not configured")
-	}
-
-	enabled := false
-	for _, t := range d.config.Tools {
-		if t == req.Tool {
-			enabled = true
-			break
-		}
-	}
-	if !enabled {
-		return &plugins.ExecuteResponse{
-			Result:  fmt.Sprintf("tool '%s' is not enabled in searxng configuration", req.Tool),
-			IsError: true,
+	def, ok := toolDefinitions[req.Tool]
+	if !ok {
+		return &plugins.ValidateResponse{
+			Valid:  false,
+			Errors: []string{fmt.Sprintf("unknown tool %q", req.Tool)},
 		}, nil
 	}
 
+	return plugins.ValidateAgainstDefinition(def, req), nil
+}
+
+func (d *SearXNGDriver) Execute(ctx context.Context, req plugins.ExecuteRequest) (*plugins.ExecuteResponse, error) {
 	switch req.Tool {
 	case "web_search":
 		return d.execSearch(ctx, req.Arguments)
