@@ -12,7 +12,7 @@ Tools plugin for [SearXNG](https://docs.searxng.org/), providing privacy-respect
 ## Configuration
 
 ```hcl
-plugin "searxng" {
+plugin "searxng" "searxng" {
   address            = "http://localhost:8080"
   max_results        = 10
   max_body_bytes     = 5242880   # 5 MB; limits raw HTTP response size
