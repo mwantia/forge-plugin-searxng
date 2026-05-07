@@ -1,4 +1,4 @@
-package searxng
+package plugin
 
 import (
 	"context"
@@ -14,36 +14,21 @@ import (
 const (
 	PluginName        = "searxng"
 	PluginAuthor      = "forge"
-	PluginVersion     = "0.1.0"
-	PluginDescription = "SearXNG metasearch engine for privacy-respecting web search"
+	PluginVersion     = "1.0.0"
+	PluginDescription = "SearXNG metasearch engine and readability fetch-plugin for privacy-respecting web search"
 )
 
 type SearXNGDriver struct {
 	plugins.UnimplementedDriver
-	plugins.UnimplementedToolsPlugin
 
-	log    hclog.Logger
-	config *SearXNGConfig
+	logger hclog.Logger
+	config SearXngConfig
 	client *http.Client
-}
-
-type SearXNGConfig struct {
-	Address    string `mapstructure:"address"`
-	Timeout    string `mapstructure:"timeout"`
-	MaxResults int    `mapstructure:"max_results"`
-}
-
-func NewDefaultConfig() *SearXNGConfig {
-	return &SearXNGConfig{
-		Address:    "http://localhost:8080",
-		Timeout:    "30s",
-		MaxResults: 10,
-	}
 }
 
 func NewSearXNGDriver(log hclog.Logger) plugins.Driver {
 	return &SearXNGDriver{
-		log:    log.Named(PluginName),
+		logger: log.Named(PluginName),
 		config: NewDefaultConfig(),
 	}
 }
@@ -98,16 +83,34 @@ func (d *SearXNGDriver) ConfigDriver(ctx context.Context, config plugins.PluginC
 		return fmt.Errorf("failed to decode config: %w", err)
 	}
 
-	timeout, err := time.ParseDuration(d.config.Timeout)
+	timeout, err := time.ParseDuration(d.config.Http.Timeout)
 	if err != nil {
-		return fmt.Errorf("invalid timeout %q: %w", d.config.Timeout, err)
+		return fmt.Errorf("invalid timeout %q: %w", d.config.Http.Timeout, err)
 	}
 
-	d.client = &http.Client{Timeout: timeout}
-	d.log.Info("SearXNG configured", "address", d.config.Address, "timeout", timeout, "max_results", d.config.MaxResults)
+	transportTimeout, err := time.ParseDuration(d.config.Http.Transport.Timeout)
+	if err != nil {
+		return fmt.Errorf("invalid transport timeout %q: %w", d.config.Http.Transport.Timeout, err)
+	}
+
+	d.client = &http.Client{
+		Timeout: timeout,
+		Transport: &http.Transport{
+			MaxIdleConns:          20,
+			IdleConnTimeout:       30 * time.Second,
+			ResponseHeaderTimeout: transportTimeout,
+		},
+	}
+	d.logger.Info("SearXNG configured",
+		"address", d.config.Address,
+		"timeout", timeout,
+		"max_results", d.config.MaxResults,
+		"max_body_bytes", d.config.MaxBodyBytes,
+		"max_content_length", d.config.MaxContentLength,
+	)
 	return nil
 }
 
 func (d *SearXNGDriver) GetToolsPlugin(ctx context.Context) (plugins.ToolsPlugin, error) {
-	return d, nil
+	return &SearXNGToolsPlugin{driver: d}, nil
 }

@@ -3,7 +3,7 @@ version: '3'
 env:
     CGO_ENABLED: '0'
     GOOS: linux
-    MAIN_PATH: ./cmd/searxng/
+    MAIN_PATH: cmd/searxng/
     BUILD_PATH: ./build/searxng
 
 dotenv: ['.env']
